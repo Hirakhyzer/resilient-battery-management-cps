@@ -1,6 +1,7 @@
 """Deterministic fault and cyberattack injection for defensive CPS experiments."""
 from __future__ import annotations
 from dataclasses import dataclass
+from .battery import _finite_real
 
 
 @dataclass(frozen=True)
@@ -10,6 +11,16 @@ class AttackConfig:
     temperature_bias_c: float = 0.0
     voltage_bias_v: float = 0.0
     replay_measurements: bool = False
+
+    def __post_init__(self) -> None:
+        if (isinstance(self.start_step, bool) or not isinstance(self.start_step, int)
+                or isinstance(self.end_step, bool) or not isinstance(self.end_step, int)
+                or self.start_step < 0 or self.end_step <= self.start_step):
+            raise ValueError("attack window requires integers 0 <= start_step < end_step")
+        _finite_real(self.temperature_bias_c, "temperature_bias_c")
+        _finite_real(self.voltage_bias_v, "voltage_bias_v")
+        if not isinstance(self.replay_measurements, bool):
+            raise ValueError("replay_measurements must be boolean")
 
 
 def apply_attack(

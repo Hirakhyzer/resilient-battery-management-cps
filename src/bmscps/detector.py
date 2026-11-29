@@ -1,6 +1,7 @@
 """Transparent residual-based anomaly detector."""
 from __future__ import annotations
 from dataclasses import dataclass
+from .battery import _finite_real
 
 
 @dataclass(frozen=True)
@@ -9,6 +10,15 @@ class DetectorConfig:
     temperature_threshold_c: float = 2.5
     soc_threshold: float = 0.06
     persistence_steps: int = 3
+
+    def __post_init__(self) -> None:
+        for name in ("voltage_threshold_v", "temperature_threshold_c", "soc_threshold"):
+            value = getattr(self, name)
+            _finite_real(value, name)
+            if value <= 0:
+                raise ValueError(f"{name} must be positive")
+        if isinstance(self.persistence_steps, bool) or not isinstance(self.persistence_steps, int) or self.persistence_steps < 1:
+            raise ValueError("persistence_steps must be a positive integer")
 
 
 class ResidualDetector:
@@ -25,6 +35,8 @@ class ResidualDetector:
         self._count = 0
 
     def update(self, r: dict[str, float]) -> tuple[bool, float]:
+        for name in ("voltage_v", "temperature_c", "soc"):
+            _finite_real(r[name], name)
         score = max(
             abs(r["voltage_v"]) / self.config.voltage_threshold_v,
             abs(r["temperature_c"]) / self.config.temperature_threshold_c,
