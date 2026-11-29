@@ -19,7 +19,11 @@ Battery plant -> sensors -> attack/fault injection -> network -> residual detect
      +--------------- current/cooling <- controller <- digital twin <- measurements
 ```
 
-The design is intentionally modular so future work can replace the reduced-order plant with PyBaMM, FMI/FMU co-simulation, a hardware-in-the-loop plant, or recorded experimental traces without rewriting the cyber layer.
+The design is intentionally modular for later software-only co-simulation, parameter sweeps, or playback of independently obtained recorded traces. Its current experiments require no physical hardware.
+
+## Causal network and controller timing
+
+The discrete network stores both the source step and scheduled arrival step. The controller never reads the locally generated measurement before network delivery. A configurable maximum telemetry age bounds the use of old packets, and an outage invokes a simulated zero-current state. New packets, accepted stale packets and invalid/absent packets are separately observable in the trace. The plant acts on the **previously selected** control command, so recorded applied actions and next-step commands remain distinct.
 
 ## Research metrics
 

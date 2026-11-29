@@ -25,7 +25,7 @@ For each run, record:
 - simulation step size and duration;
 - current/load profile;
 - sensor-noise settings;
-- network latency, jitter, and packet-loss settings;
+- network latency, packet-loss settings, source timestamps, and maximum telemetry age (the current model has no separate jitter mechanism);
 - attack/fault type, magnitude, start time, and duration;
 - detector thresholds/persistence;
 - controller-state transitions;
@@ -33,7 +33,11 @@ For each run, record:
 
 ## Evaluation metrics
 
-At minimum preserve false-alarm rate, detection rate, detection delay, packet-delivery ratio, time spent in each supervisory state, peak temperature, SOC error, and digital-twin residual statistics when applicable.
+The built-in `summarize` function reports packet-delivery and valid-telemetry fractions, mean age of valid telemetry (or `null` when none exists), synthetic discharge energy, abstract cooling heat removed, anomaly samples, peak temperature, minimum SOC and safe-stop occupancy. The time series also records the actual applied current/cooling separately from the next-step commands.
+
+False-alarm rate, detection rate, detection delay, and SOC-estimation errors **require additional ground-truth labeling and analysis**; they are not automatically validated metrics of this baseline. An anomalous detector score is not evidence of confirmed physical battery failure.
+
+After a telemetry outage, missing measurement and residual fields are `NaN` in the time series. JSON summaries use `null` rather than a fabricated score or telemetry age when no valid measurement exists.
 
 ## Provenance rules
 
