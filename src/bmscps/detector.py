@@ -20,6 +20,10 @@ class ResidualDetector:
         self.config = config
         self._count = 0
 
+    def reset(self) -> None:
+        """Reset persistence on a telemetry outage."""
+        self._count = 0
+
     def update(self, r: dict[str, float]) -> tuple[bool, float]:
         score = max(
             abs(r["voltage_v"]) / self.config.voltage_threshold_v,
