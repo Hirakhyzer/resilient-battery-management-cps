@@ -7,6 +7,17 @@ model and must not be used to set real charging limits.
 from __future__ import annotations
 from dataclasses import dataclass
 import math
+from numbers import Real
+
+
+def _finite_real(value: float, name: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a finite real number")
+    try:
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite real number")
+    except (OverflowError, TypeError) as exc:
+        raise ValueError(f"{name} must be a finite real number") from exc
 
 
 @dataclass(frozen=True)
@@ -22,12 +33,21 @@ class BatteryParams:
     initial_soc: float = 0.80
     initial_temperature_c: float = 25.0
 
+    def __post_init__(self) -> None:
+        _validate_params(self)
+
 
 @dataclass
 class BatteryState:
     soc: float
     v_rc: float
     temperature_c: float
+
+    def __post_init__(self) -> None:
+        for name in ("soc", "v_rc", "temperature_c"):
+            _finite_real(getattr(self, name), name)
+        if not 0.0 <= self.soc <= 1.0:
+            raise ValueError("soc must be between 0 and 1")
 
 
 def initial_state(params: BatteryParams) -> BatteryState:
@@ -36,25 +56,36 @@ def initial_state(params: BatteryParams) -> BatteryState:
 
 
 def _validate_params(p: BatteryParams) -> None:
-    if p.capacity_ah <= 0 or p.internal_resistance_ohm <= 0:
-        raise ValueError("capacity and resistance must be positive")
-    if p.rc_resistance_ohm <= 0 or p.rc_capacitance_f <= 0:
-        raise ValueError("RC parameters must be positive")
-    if p.thermal_capacity_j_k <= 0 or p.thermal_resistance_k_w <= 0:
-        raise ValueError("thermal parameters must be positive")
-    if not 0 <= p.initial_soc <= 1:
+    positive = (
+        "capacity_ah", "nominal_voltage_v", "internal_resistance_ohm",
+        "rc_resistance_ohm", "rc_capacitance_f", "thermal_capacity_j_k",
+        "thermal_resistance_k_w",
+    )
+    for name in positive:
+        value = getattr(p, name)
+        _finite_real(value, name)
+        if value <= 0:
+            raise ValueError(f"{name} must be positive")
+    for name in ("ambient_temperature_c", "initial_temperature_c", "initial_soc"):
+        _finite_real(getattr(p, name), name)
+    if not 0.0 <= p.initial_soc <= 1.0:
         raise ValueError("initial_soc must be between 0 and 1")
 
 
 def open_circuit_voltage_v(soc: float) -> float:
     """Smooth illustrative OCV curve for normalized SOC in [0, 1]."""
+    _finite_real(soc, "soc")
     s = min(1.0, max(0.0, soc))
     return 3.0 + 1.15 * s + 0.05 * math.tanh(8.0 * (s - 0.5))
 
 
 def terminal_voltage_v(params: BatteryParams, state: BatteryState, current_a: float) -> float:
     """Terminal voltage. Positive current means discharge."""
-    return open_circuit_voltage_v(state.soc) - state.v_rc - current_a * params.internal_resistance_ohm
+    _validate_params(params)
+    _finite_real(current_a, "current_a")
+    value = open_circuit_voltage_v(state.soc) - state.v_rc - current_a * params.internal_resistance_ohm
+    _finite_real(value, "terminal voltage")
+    return value
 
 
 def step_battery(
@@ -70,6 +101,12 @@ def step_battery(
     heat-removal command used only in simulation.
     """
     _validate_params(params)
+    for name, value in (
+        ("current_a", current_a),
+        ("cooling_power_w", cooling_power_w),
+        ("dt_s", dt_s),
+    ):
+        _finite_real(value, name)
     if dt_s <= 0:
         raise ValueError("dt_s must be positive")
     if cooling_power_w < 0:
